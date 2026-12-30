@@ -1,0 +1,47 @@
+name: Update clips
+on:
+  schedule:
+    - cron: "23 19 * * *"   # 毎日 4:23（日本時間）
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["config/**", "site/**", "collect.py", ".github/workflows/update.yml"]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Collect clips and build
+        env:
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: python collect.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Save weekly history
+        run: |
+          git add history.csv
+          git diff --cached --quiet && exit 0
+          git config user.name "jgve-clips-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Weekly clip count"
+          git push
