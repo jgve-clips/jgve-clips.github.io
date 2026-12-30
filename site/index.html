@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<meta name="description" content="__DESC__">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JGVE Clips">
+<meta property="og:title" content="__TITLE__">
+<meta property="og:description" content="__DESC__">
+<meta property="og:url" content="__URL__">
+<meta property="og:image" content="__BASE__/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="__UP__assets/icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="__UP__style.css?v=__VER__">
+</head>
+<body data-up="__UP__" data-member="__MEMBER__">
+<nav>
+  <a class="logo" href="__UP__"><img src="__UP__assets/logo.png" alt="JGVE" width="142" height="34"><b>Clips</b></a>
+  <span class="links"><a href="#new">New</a><a href="#popular">Popular</a><a href="#all">All clips</a></span>
+  <button class="cta" id="surprise">Surprise me</button>
+</nav>
+
+<header id="hero">
+  <div class="intro">
+    <h1>Every laugh, scream and song from JGVE</h1>
+    <p>Pick a member, or let us pick for you.<br><span lang="ja">気になるメンバーを選んでね。クリップは毎日更新。</span></p>
+  </div>
+  <div class="cast" id="cast"></div>
+</header>
+
+<header id="profile" hidden></header>
+
+<main>
+  <section id="picks" class="home">
+    <div class="head"><h2>Today's picks</h2><p>One from everyone, changing daily<span lang="ja">今日のおすすめ</span></p><button class="ghost" id="shuffle">Shuffle</button></div>
+    <div class="grid" id="picksGrid"></div>
+  </section>
+  <section id="new" class="home tint">
+    <div class="head"><h2 id="newTitle">New this week</h2><p id="newNote"><span lang="ja">今週の新着</span></p></div>
+    <div class="rail" id="newRail"></div>
+  </section>
+  <section id="popular" class="home">
+    <div class="head"><h2>Popular this month</h2><p>Everyone's favorites from the last 30 days<span lang="ja">今月の人気</span></p></div>
+    <div class="grid" id="popGrid"></div>
+  </section>
+  <section id="all" class="tint">
+    <div class="head"><h2 id="allTitle">All clips</h2><p id="count" aria-live="polite"></p></div>
+    <div class="minis" id="minis" role="group" aria-label="Member"></div>
+    <div class="tools">
+      <div class="chips" id="cats" role="group" aria-label="Category"></div>
+      <div class="fields">
+        <label>Sort<select id="sort"><option value="pop">Popular</option><option value="new">Newest</option><option value="old">Oldest</option><option value="rand">Random</option></select></label>
+        <label>When<select id="when"><option value="0">All time</option><option value="7">This week</option><option value="30">This month</option><option value="365">This year</option></select></label>
+        <label>Game<select id="game"><option value="">All games</option></select></label>
+        <label class="search">Search<input id="q" type="search" placeholder="Title or clipper"></label>
+      </div>
+    </div>
+    <div class="grid" id="allGrid"></div>
+    <button class="ghost more" id="more">Show more</button>
+  </section>
+</main>
+
+<footer>
+  <img src="__UP__assets/logo.png" alt="JGVE" width="190" height="45">
+  <p><a href="https://jgve.net/">jgve.net</a><a href="https://x.com/JGVE_info">X</a><a href="https://discord.gg/mKXsadr7WZ">Discord</a><a href="https://www.twitch.tv/team/jgve">Twitch team</a></p>
+  <p class="small">Clips are made by viewers and play from Twitch. Thank you, clippers! Each member is independent.<br>
+  <span lang="ja">クリップは視聴者のみなさんが作成したもので、Twitchから再生されます。</span></p>
+  <p class="small" id="updated"></p>
+</footer>
+
+<dialog id="dlg" aria-labelledby="dTitle">
+  <div class="player" id="player"></div>
+  <div class="info">
+    <div><h3 id="dTitle"></h3><p id="dMeta"></p></div>
+    <div class="acts"><button class="ghost" id="prev">Previous</button><button class="ghost" id="next">Next</button><button class="ghost" id="copy">Copy link</button><a class="ghost" id="tw" target="_blank" rel="noopener">Watch on Twitch</a><button class="cta" id="close">Close</button></div>
+  </div>
+</dialog>
+<script src="__UP__app.js?v=__VER__"></script>
+</body>
+</html>
