@@ -120,7 +120,8 @@ def home_pool(clips, now):
     month = (now - timedelta(days=30)).strftime(FMT)
     top = sorted(clips, key=lambda c: c["r"])
     recent = [c for c in top if c["d"] > month]
-    return {c["i"]: c for c in clips[:15] + top[:25] + recent[:8]}
+    year = [c for c in top if c["d"] > (now - timedelta(days=365)).strftime(FMT)]
+    return {c["i"]: c for c in clips[:15] + top[:25] + year[:40] + recent[:8]}
 
 
 def dump(path, obj):

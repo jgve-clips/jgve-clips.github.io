@@ -2,9 +2,11 @@
 const $ = id => document.getElementById(id), UP = document.body.dataset.up, HOST = location.hostname || 'localhost';
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const CATS = {'': 'Everything', talk: 'Talk', game: 'Games', sing: 'Singing', art: 'Art', food: 'Food', collab: 'Collab'};
+const NEW_EACH = 3;      // 新着に出す1人あたりの最大本数
+const DEFAULT_DAYS = 365; // 一覧の最初の期間（日）。0 で全期間
 const DAY = 864e5, PAGE = 24, STRIP_W = 1392, STRIP_H = 200;
 let H, M = {}, pool = [], loaded = {}, list = [], shown = PAGE, playing = [], at = 0, order = {};
-const st = {m: document.body.dataset.member, k: '', sort: 'pop', when: 0, g: '', q: ''};
+const st = {m: document.body.dataset.member, k: '', sort: 'pop', when: DEFAULT_DAYS, g: '', q: ''};
 const src = p => /^https?:/.test(p) ? p : UP + p;
 const cut = p => /\.jpe?g$/i.test(p) ? '' : 'cut';
 const len = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -21,7 +23,30 @@ function put(el, a, none) {
   el.onclick = e => { const b = e.target.closest('.card'); if (b) { const full = el === $('allGrid') ? list : a; play(full, full.findIndex(c => c.i === b.dataset.i)) } };
 }
 // 順位ごとに全員を順番に並べる（1位が全員分、次に2位…）。再生数の多い人に偏らない
-const fair = a => groups(a).flatMap(g => [...g].sort((x, y) => y.v - x.v).map((c, n) => [n, c])).sort((x, y) => x[0] - y[0] || y[1].v - x[1].v).map(x => x[1]);
+const byViews = (x, y) => y.v - x.v, byNew = (x, y) => y.d < x.d ? -1 : y.d > x.d ? 1 : 0;
+const fair = (a, by = byViews, max = Infinity) => groups(a).flatMap(g => [...g].sort(by).slice(0, max).map((c, n) => [n, c])).sort((x, y) => x[0] - y[0] || by(x[1], y[1])).map(x => x[1]);
+// 横の列をゆっくり流し続ける。触っている間・画面外・再生中は止まる
+function drift(el) {
+  const own = [...el.children], first = own[0];
+  if (own.length < 2 || el.scrollWidth <= el.clientWidth || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  for (const c of own) { const d = c.cloneNode(true); d.tabIndex = -1; d.setAttribute('aria-hidden', 'true'); el.append(d) }
+  const twin = el.children[own.length];
+  let over = false, seen = false, wait = 0, pos = 0, last = 0;
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') over = true });
+  el.addEventListener('pointerleave', () => { over = false });
+  const hold = () => { wait = performance.now() + 3000 };
+  for (const t of ['touchstart', 'touchmove', 'touchend', 'wheel']) el.addEventListener(t, hold, {passive: true});
+  new IntersectionObserver(e => { seen = e[0].isIntersecting }).observe(el);
+  const step = now => {
+    const dt = Math.min(now - last, 50), loop = twin.offsetLeft - first.offsetLeft; last = now;
+    if (Math.abs(el.scrollLeft - pos) > 2) pos = el.scrollLeft; // 手で動かした位置から続ける
+    if (seen && !over && now > wait && !$('dlg').open && !el.querySelector(':focus-visible')) pos += dt * .035;
+    if (pos >= loop) pos -= loop;
+    if (Math.abs(el.scrollLeft - pos) >= .5) el.scrollLeft = pos;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 
 async function need(login) { // クリップの全件は必要になってから読む
   const want = login ? [login] : H.members.map(m => m.login);
@@ -37,13 +62,14 @@ function filter() {
   $('game').innerHTML = '<option value="">All games</option>' + games.map(g => `<option${g === st.g ? ' selected' : ''}>${esc(g)}</option>`).join('');
   a = a.filter(c => (!st.g || c.g === st.g) && (!q || (c.t + ' ' + c.c + ' ' + c.g).toLowerCase().includes(q)));
   if (st.sort === 'pop') a = fair(a);
-  if (st.sort === 'new') a.sort((x, y) => y.d < x.d ? -1 : 1);
-  if (st.sort === 'old') a.sort((x, y) => y.d < x.d ? 1 : -1);
+  if (st.sort === 'new') a.sort(byNew);
+  if (st.sort === 'old') a.sort((x, y) => byNew(y, x));
   if (st.sort === 'rand') a.sort((x, y) => (order[x.i] ??= Math.random()) - (order[y.i] ??= Math.random()));
   list = a; grid();
 }
 function grid() {
-  put($('allGrid'), list.slice(0, shown), 'No clips match. Try a wider time range or another category.');
+  put($('allGrid'), list.slice(0, shown), 'No clips match.' + (st.when ? ' <button class="ghost" id="wide">Search all time</button>' : ' Try another category or word.'));
+  if ($('wide')) $('wide').onclick = () => { $('when').value = 0; change({when: 0}) };
   $('more').hidden = shown >= list.length;
   $('count').textContent = list.length.toLocaleString('en') + (list.length === 1 ? ' clip' : ' clips');
   for (const b of $('minis').children) b.setAttribute('aria-pressed', b.dataset.m === st.m);
@@ -62,17 +88,19 @@ function play(a, n) {
   $('prev').disabled = !n; $('next').disabled = n >= a.length - 1; $('copy').textContent = 'Copy link';
   if (!$('dlg').open) $('dlg').showModal();
 }
-const picks = r => shuffle(groups(H.clips).map(g => g[Math.floor(r() * g.length)]), r);
+// おすすめは過去1年から。1年以内に1本もない人だけ全期間から選ぶ
+const lately = g => { const y = g.filter(c => age(c) < 365 * DAY); return y.length ? y : g };
+const picks = r => shuffle(groups(H.clips).map(lately).map(g => g[Math.floor(r() * g.length)]), r);
 async function surprise() { // 先にメンバーを選んでからクリップを選ぶ
   const m = st.m || shuffle(groups(H.clips))[0][0].m;
   await need(m);
-  play(shuffle(pool.filter(c => c.m === m)).concat(st.m ? [] : picks(Math.random)), 0);
+  play(shuffle(lately(pool.filter(c => c.m === m))).concat(st.m ? [] : picks(Math.random)), 0);
 }
 async function start() {
   H = await (await fetch(UP + 'data/home.json', {cache: 'no-cache'})).json();
   pool = [...H.clips]; for (const m of H.members) M[m.login] = m;
   if (!M[st.m]) st.m = '';
-  $('cast').innerHTML = H.members.map(m => `<a href="${UP}m/${m.login}/" style="--c:${esc(m.color)}"><span class="un"><img class="${cut(m.icon)}" src="${esc(src(m.icon))}" alt=""><b>${esc(m.name)}<small lang="ja">${m.jp === m.name ? '' : esc(m.jp)}</small></b></span></a>`).join('');
+  $('cast').innerHTML = H.members.map(m => `<a href="${UP}m/${m.login}/" style="--c:${esc(m.color)}"><span class="un"><img class="${cut(m.icon)}" src="${esc(src(m.icon))}" alt=""><b>${esc(m.name)}<small lang="ja">${m.jp === m.name ? '' : esc(m.jp).replace('・', '・<wbr>')}</small></b></span></a>`).join('');
   const z = 62 / STRIP_H;
   $('minis').innerHTML = `<button data-m=""><img src="${UP}assets/icon.png" alt="">Everyone</button>` + H.members.map(m => `<button data-m="${m.login}"><span class="chibi" style="width:${(m.strip[1] - m.strip[0]) * z}px;background-image:url('${esc(src(H.strip))}');background-position:${-m.strip[0] * z}px 0"></span>${esc(m.name)}</button>`).join('');
   $('cats').innerHTML = Object.entries(CATS).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
@@ -90,7 +118,8 @@ async function start() {
     $('shuffle').onclick = () => put($('picksGrid'), picks(Math.random));
     let fresh = pool.filter(c => age(c) < 7 * DAY);
     if (fresh.length < 4) { fresh = [...pool]; $('newTitle').textContent = 'Newest clips'; $('newNote').innerHTML = '<span lang="ja">新着</span>' }
-    put($('newRail'), fresh.sort((x, y) => y.d < x.d ? -1 : 1).slice(0, 20));
+    put($('newRail'), fair(fresh, byNew, NEW_EACH));
+    drift($('newRail'));
     put($('popGrid'), fair(pool.filter(c => age(c) < 30 * DAY)).slice(0, 10), 'No new clips in the last 30 days.');
   }
   filter();
@@ -107,7 +136,7 @@ async function start() {
   $('surprise').onclick = surprise;
   $('prev').onclick = () => play(playing, at - 1); $('next').onclick = () => play(playing, at + 1);
   $('close').onclick = () => $('dlg').close();
-  $('dlg').onclose = () => { $('player').innerHTML = '' };
+  $('dlg').onclose = () => { if (!$('dlg').open) $('player').innerHTML = '' };
   $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').close() };
   $('copy').onclick = async () => { const c = playing[at], u = new URL(`${UP}m/${c.m}/?clip=${encodeURIComponent(c.i)}`, location.href).href; try { await navigator.clipboard.writeText(u); $('copy').textContent = 'Copied' } catch { prompt('Copy this link', u) } };
   const id = new URLSearchParams(location.search).get('clip');
