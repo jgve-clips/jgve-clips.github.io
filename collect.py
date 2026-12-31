@@ -129,13 +129,20 @@ def dump(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
+def local_image(name):
+    """site/assets/ に置いた画像があればその場所を返す"""
+    for e in (".png", ".webp", ".jpg"):
+        if (DIST / "assets" / (name + e)).exists():
+            return "assets/" + name + e
+    return ""
+
+
 def fetch_image(url, name):
     """公式サイトなどの画像を手元に複製。だめなら元のURLをそのまま使う"""
     ext = Path(urllib.parse.urlparse(url).path).suffix or ".png"
     dest = DIST / "assets" / (name + ext)
-    for e in (".png", ".webp", ".jpg"):    # site/assets/ に置いた画像を最優先
-        if (DIST / "assets" / (name + e)).exists():
-            return "assets/" + name + e
+    if local_image(name):                  # site/assets/ に置いた画像を最優先
+        return local_image(name)
     try:
         data = request(url)
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -155,7 +162,7 @@ def build(members, clips, total, base, now):
     for m in members:
         icon = fetch_image(m["icon"] or m.get("avatar", ""), "members/" + m["login"])
         pub.append({k: m.get(k, "") for k in ("login", "name", "jp", "tag", "color", "strip", "youtube")}
-                   | {"icon": icon, "count": total[m["login"]]})
+                   | {"icon": icon, "chibi": local_image("chibi/" + m["login"]), "count": total[m["login"]]})
         dump(DIST / "data" / (m["login"] + ".json"), clips[m["login"]])
     home = {}
     for m in members:

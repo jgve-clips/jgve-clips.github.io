@@ -31,6 +31,7 @@ JGVEメンバーのTwitchクリップを毎日集めて公開するサイトで�
 | 分類を手で直す | `config/tags.json` に `{"クリップID": ["sing","collab"]}` |
 | 加入・卒業、色、紹介文 | `config/members.json` |
 | 画像の差し替え | `site/assets/members/ログイン名.png` を置く（公式サイトの画像より優先） |
+| 絞り込みのミニキャラ | `site/assets/chibi/ログイン名.png` を置く（ない人は公式サイトの集合画像から切り出し） |
 
 - クリップIDは、クリップURLの `/clip/` より後ろの部分です。
 - 分類: `talk` `game` `sing` `art` `food` `collab`

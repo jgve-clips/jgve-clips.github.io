@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id), UP = document.body.dataset.up, HOST = location.hostname || 'localhost';
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const CATS = {'': 'Everything', talk: 'Talk', game: 'Games', sing: 'Singing', art: 'Art', food: 'Food', collab: 'Collab'};
+const SPEED = 80;        // 新着が流れる速さ（1秒あたりのpx）
 const NEW_EACH = 3;      // 新着に出す1人あたりの最大本数
 const DEFAULT_DAYS = 365; // 一覧の最初の期間（日）。0 で全期間
 const DAY = 864e5, PAGE = 24, STRIP_W = 1392, STRIP_H = 200;
@@ -28,8 +29,10 @@ const fair = (a, by = byViews, max = Infinity) => groups(a).flatMap(g => [...g].
 // 横の列をゆっくり流し続ける。触っている間・画面外・再生中は止まる
 function drift(el) {
   const own = [...el.children], first = own[0];
-  if (own.length < 2 || el.scrollWidth <= el.clientWidth || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  for (const c of own) { const d = c.cloneNode(true); d.tabIndex = -1; d.setAttribute('aria-hidden', 'true'); el.append(d) }
+  if (own.length < 4 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  el.classList.add('drift');
+  const copies = Math.ceil(3840 / (own.length * 226)) + 1; // 大きな画面でも途切れない数だけ複製
+  for (let i = 0; i < copies; i++) for (const c of own) { const d = c.cloneNode(true); d.tabIndex = -1; d.setAttribute('aria-hidden', 'true'); el.append(d) }
   const twin = el.children[own.length];
   let over = false, seen = false, wait = 0, pos = 0, last = 0;
   el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') over = true });
@@ -40,7 +43,7 @@ function drift(el) {
   const step = now => {
     const dt = Math.min(now - last, 50), loop = twin.offsetLeft - first.offsetLeft; last = now;
     if (Math.abs(el.scrollLeft - pos) > 2) pos = el.scrollLeft; // 手で動かした位置から続ける
-    if (seen && !over && now > wait && !$('dlg').open && !el.querySelector(':focus-visible')) pos += dt * .035;
+    if (seen && !over && now > wait && !$('dlg').open && !el.querySelector(':focus-visible')) pos += dt * SPEED / 1000;
     if (pos >= loop) pos -= loop;
     if (Math.abs(el.scrollLeft - pos) >= .5) el.scrollLeft = pos;
     requestAnimationFrame(step);
@@ -102,7 +105,7 @@ async function start() {
   if (!M[st.m]) st.m = '';
   $('cast').innerHTML = H.members.map(m => `<a href="${UP}m/${m.login}/" style="--c:${esc(m.color)}"><span class="un"><img class="${cut(m.icon)}" src="${esc(src(m.icon))}" alt=""><b>${esc(m.name)}<small lang="ja">${m.jp === m.name ? '' : esc(m.jp).replace('・', '・<wbr>')}</small></b></span></a>`).join('');
   const z = 62 / STRIP_H;
-  $('minis').innerHTML = `<button data-m=""><img src="${UP}assets/icon.png" alt="">Everyone</button>` + H.members.map(m => `<button data-m="${m.login}"><span class="chibi" style="width:${(m.strip[1] - m.strip[0]) * z}px;background-image:url('${esc(src(H.strip))}');background-position:${-m.strip[0] * z}px 0"></span>${esc(m.name)}</button>`).join('');
+  $('minis').innerHTML = `<button data-m=""><img src="${UP}assets/icon.png" alt="">Everyone</button>` + H.members.map(m => `<button data-m="${m.login}">${m.chibi ? `<img class="mini" src="${esc(src(m.chibi))}" alt="">` : `<span class="chibi" style="width:${(m.strip[1] - m.strip[0]) * z}px;background-image:url('${esc(src(H.strip))}');background-position:${-m.strip[0] * z}px 0"></span>`}${esc(m.name)}</button>`).join('');
   $('cats').innerHTML = Object.entries(CATS).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
   $('updated').textContent = `Updated ${new Date(H.updated).toLocaleString('en', {dateStyle: 'medium', timeStyle: 'short'})}. ${H.total.toLocaleString('en')} clips so far.`;
   if (st.m) {
